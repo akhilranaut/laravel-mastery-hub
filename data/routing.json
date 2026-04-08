@@ -1,0 +1,113 @@
+{
+  "id": "routing",
+  "label": "Routing",
+  "description": "Define how URLs map to controllers, closures, and middleware. This section grows well across beginner to production-ready routing patterns.",
+  "subtopics": [
+    {
+      "id": "basic-routing",
+      "label": "Basic Routing",
+      "levelLabel": "Core Topic",
+      "navHint": "Simple GET routes, closures, and direct responses.",
+      "summary": "Routing tells Laravel what to do when a user visits a specific URL. The router is one of the first application layers you work with.",
+      "explanation": {
+        "en": "A route maps a URI and HTTP method to a closure or controller action. It is the entry point for user navigation and API requests.",
+        "hi": "Route किसी URI और HTTP method को closure या controller action से map करता है। User navigation और API requests के लिए यही entry point होता है।"
+      },
+      "details": {
+        "en": "Basic routes are useful when you are learning the framework or creating a quick proof of concept. They show how Laravel receives a request and returns a response. As the application grows, the same route definitions can move to controllers without changing the overall request flow.",
+        "hi": "Basic routes framework सीखने या quick proof of concept बनाने के लिए उपयोगी होते हैं। ये दिखाते हैं कि Laravel request को receive करके response कैसे लौटाता है। Application के बढ़ने पर यही route definitions controllers में भेजी जा सकती हैं।"
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Return plain text",
+          "description": {
+            "en": "The simplest possible route responds with a string.",
+            "hi": "सबसे सरल route एक string return करता है।"
+          },
+          "code": "use Illuminate\\Support\\Facades\\Route;\n\nRoute::get('/greeting', function () {\n    return 'Hello World';\n});"
+        },
+        {
+          "level": "intermediate",
+          "title": "Return a view",
+          "description": {
+            "en": "This is more common in real applications where the route renders a Blade template.",
+            "hi": "वास्तविक applications में route अक्सर Blade template render करता है।"
+          },
+          "code": "Route::get('/about', function () {\n    return view('about');\n});"
+        },
+        {
+          "level": "advanced",
+          "title": "Route parameters with constraints",
+          "description": {
+            "en": "Add parameters and restrict accepted values to make routes safer and more predictable.",
+            "hi": "Parameters और constraints जोड़कर routes को अधिक सुरक्षित और predictable बनाया जा सकता है।"
+          },
+          "code": "Route::get('/users/{user}', function (string $user) {\n    return \"User: {$user}\";\n})->whereAlphaNumeric('user');"
+        },
+        {
+          "level": "real-world",
+          "title": "Localized content page",
+          "description": {
+            "en": "A production route may capture locale and slug information to serve multilingual content.",
+            "hi": "Production route locale और slug की जानकारी लेकर multilingual content serve कर सकता है।"
+          },
+          "code": "Route::get('/{locale}/docs/{slug}', [DocsController::class, 'show'])\n    ->whereIn('locale', ['en', 'hi']);"
+        }
+      ]
+    },
+    {
+      "id": "route-groups",
+      "label": "Route Groups",
+      "levelLabel": "Organization",
+      "navHint": "Group routes by middleware, prefix, or name.",
+      "summary": "Route groups let you apply shared middleware, URI prefixes, and route naming to multiple routes at once.",
+      "explanation": {
+        "en": "Instead of repeating the same middleware or prefix on every route, you can group related routes together and keep the file easier to read.",
+        "hi": "हर route पर वही middleware या prefix दोहराने के बजाय, आप related routes को एक group में रख सकते हैं, जिससे file अधिक readable बनती है।"
+      },
+      "details": {
+        "en": "Groups are important in medium and large applications because they create structure around areas like admin panels, APIs, and authenticated user dashboards. They also reduce mistakes because shared rules are declared only once.",
+        "hi": "Medium और large applications में groups महत्वपूर्ण होते हैं क्योंकि ये admin panels, APIs और authenticated dashboards जैसे areas को structured बनाते हैं। Shared rules एक ही जगह declare होने से गलतियाँ भी कम होती हैं।"
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Prefix a set of routes",
+          "description": {
+            "en": "Use a URI prefix to keep related routes together.",
+            "hi": "URI prefix का उपयोग करके related routes को एक साथ रखा जा सकता है।"
+          },
+          "code": "Route::prefix('admin')->group(function () {\n    Route::get('/users', [AdminUserController::class, 'index']);\n});"
+        },
+        {
+          "level": "intermediate",
+          "title": "Auth-protected group",
+          "description": {
+            "en": "Protect a set of dashboard routes with the same middleware.",
+            "hi": "Dashboard routes के समूह को एक ही middleware से सुरक्षित किया जा सकता है।"
+          },
+          "code": "Route::middleware('auth')->group(function () {\n    Route::get('/dashboard', [DashboardController::class, 'index']);\n    Route::get('/settings', [SettingsController::class, 'edit']);\n});"
+        },
+        {
+          "level": "advanced",
+          "title": "Named and prefixed API group",
+          "description": {
+            "en": "Combine naming, versioning, and middleware for maintainable API routes.",
+            "hi": "Maintainable API routes के लिए naming, versioning और middleware को साथ में इस्तेमाल किया जा सकता है।"
+          },
+          "code": "Route::prefix('api/v1')->name('api.v1.')->middleware('auth:sanctum')->group(function () {\n    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');\n});"
+        },
+        {
+          "level": "real-world",
+          "title": "Multi-tenant admin routes",
+          "description": {
+            "en": "A real product may group tenant-specific admin routes under a shared prefix, names, and authorization middleware.",
+            "hi": "एक वास्तविक product में tenant-specific admin routes को shared prefix, names और authorization middleware के साथ group किया जा सकता है।"
+          },
+          "code": "Route::prefix('{tenant}/admin')\n    ->middleware(['auth', 'tenant.resolve', 'can:access-admin'])\n    ->name('tenant.admin.')\n    ->group(function () {\n        Route::resource('teams', TeamController::class);\n    });"
+        }
+      ]
+    }
+  ]
+}

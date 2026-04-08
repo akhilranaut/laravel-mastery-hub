@@ -1,0 +1,101 @@
+{
+  "id": "validation",
+  "label": "Validation",
+  "description": "Validation is a high-frequency interview area because it tests whether you understand request shaping, error handling, form requests, and safe input handling in Laravel.",
+  "subtopics": [
+    {
+      "id": "form-requests",
+      "label": "Form Requests",
+      "levelLabel": "Input Handling",
+      "navHint": "Discuss why validation belongs outside controllers.",
+      "summary": "Interviewers often ask why Form Request classes are preferred over putting validation directly inside controllers.",
+      "explanation": {
+        "en": "Form Requests keep validation and authorization close to the incoming request, reducing controller noise and making validation rules easier to test and reuse."
+      },
+      "details": {
+        "en": "A good answer should cover the rules method, authorize method, custom messages, conditional validation, and how validated data should be consumed through validated() or safe(). Mid-level candidates should also explain how Form Requests help keep controllers thin and reduce the risk of mass-assignment or unvalidated data leaking deeper into the application."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Create a simple request validator",
+          "description": {
+            "en": "A standard interview question is how to validate required fields before saving a record."
+          },
+          "code": "class StorePostRequest extends FormRequest\n{\n    public function authorize(): bool\n    {\n        return true;\n    }\n\n    public function rules(): array\n    {\n        return [\n            'title' => ['required', 'string', 'max:255'],\n            'body' => ['required', 'string'],\n            'status' => ['required', Rule::in(['draft', 'published'])],\n        ];\n    }\n}"
+        },
+        {
+          "level": "intermediate",
+          "title": "Use validated data safely",
+          "description": {
+            "en": "You should be able to show how validated data moves from the request into the domain logic."
+          },
+          "code": "public function store(StorePostRequest $request, PostService $posts)\n{\n    $post = $posts->create(\n        author: $request->user(),\n        data: $request->safe()->only(['title', 'body', 'status'])\n    );\n\n    return redirect()->route('posts.show', $post);\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Conditional validation rules",
+          "description": {
+            "en": "Mid-level interviews often ask how to vary validation rules based on input or route context."
+          },
+          "code": "public function rules(): array\n{\n    return [\n        'type' => ['required', Rule::in(['virtual', 'physical'])],\n        'download_url' => [\n            Rule::requiredIf(fn () => $this->input('type') === 'virtual'),\n            'nullable',\n            'url',\n        ],\n        'shipping_weight' => [\n            Rule::requiredIf(fn () => $this->input('type') === 'physical'),\n            'nullable',\n            'numeric',\n            'min:0.01',\n        ],\n    ];\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "Complex order validation",
+          "description": {
+            "en": "A production workflow usually validates nested arrays, IDs, quantities, and business constraints before any write happens."
+          },
+          "code": "class StoreOrderRequest extends FormRequest\n{\n    public function authorize(): bool\n    {\n        return $this->user()->can('create', Order::class);\n    }\n\n    public function rules(): array\n    {\n        return [\n            'shipping_address_id' => ['required', 'exists:addresses,id'],\n            'coupon_code' => ['nullable', 'string', 'max:50'],\n            'items' => ['required', 'array', 'min:1'],\n            'items.*.product_id' => ['required', 'exists:products,id'],\n            'items.*.quantity' => ['required', 'integer', 'min:1'],\n            'items.*.notes' => ['nullable', 'string', 'max:500'],\n        ];\n    }\n\n    public function withValidator($validator): void\n    {\n        $validator->after(function ($validator) {\n            foreach ($this->input('items', []) as $index => $item) {\n                $product = Product::find($item['product_id'] ?? null);\n\n                if ($product && $product->stock < ($item['quantity'] ?? 0)) {\n                    $validator->errors()->add(\"items.{$index}.quantity\", 'Requested quantity exceeds stock.');\n                }\n            }\n        });\n    }\n}"
+        }
+      ]
+    },
+    {
+      "id": "api-validation-errors",
+      "label": "Validation in APIs",
+      "levelLabel": "API Design",
+      "navHint": "Explain validation responses for API clients.",
+      "summary": "Interviewers often ask how Laravel handles validation errors in APIs and what a well-designed validation response looks like.",
+      "explanation": {
+        "en": "Laravel automatically returns structured 422 JSON validation errors for API requests, but experienced developers are expected to know how to customize the payload and keep error responses consistent."
+      },
+      "details": {
+        "en": "A good answer should include Form Requests, 422 responses, field-level errors, frontend compatibility, and how to standardize failure responses across the application. In larger systems, consistent validation payloads improve frontend integration and reduce ambiguity for client applications."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Default API validation response",
+          "description": {
+            "en": "Laravel automatically returns JSON validation errors when the request expects JSON."
+          },
+          "code": "Route::post('/api/posts', [ApiPostController::class, 'store'])\n    ->middleware('auth:sanctum');"
+        },
+        {
+          "level": "intermediate",
+          "title": "Customize failed validation payload",
+          "description": {
+            "en": "Some teams standardize the error shape instead of using the framework default."
+          },
+          "code": "protected function failedValidation(Validator $validator): void\n{\n    throw new HttpResponseException(response()->json([\n        'message' => 'Validation failed.',\n        'errors' => $validator->errors(),\n        'error_code' => 'VALIDATION_ERROR',\n    ], 422));\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Normalize frontend-friendly errors",
+          "description": {
+            "en": "You may be asked how to convert validation failures into an error format a frontend team has agreed to consume."
+          },
+          "code": "protected function failedValidation(Validator $validator): void\n{\n    $errors = collect($validator->errors()->toArray())\n        ->map(fn (array $messages, string $field) => [\n            'field' => $field,\n            'messages' => $messages,\n        ])\n        ->values();\n\n    throw new HttpResponseException(response()->json([\n        'message' => 'The request could not be processed.',\n        'violations' => $errors,\n    ], 422));\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "Versioned API error contract",
+          "description": {
+            "en": "A real API often needs stable validation responses shared by mobile, SPA, and partner integrations."
+          },
+          "code": "class ApiValidationExceptionHandler\n{\n    public static function toResponse(ValidationException $exception): JsonResponse\n    {\n        return response()->json([\n            'success' => false,\n            'message' => 'Validation failed.',\n            'meta' => [\n                'api_version' => 'v1',\n                'request_id' => request()->header('X-Request-Id'),\n            ],\n            'errors' => collect($exception->errors())\n                ->map(fn (array $messages, string $field) => [\n                    'field' => $field,\n                    'messages' => $messages,\n                ])\n                ->values(),\n        ], 422);\n    }\n}"
+        }
+      ]
+    }
+  ]
+}

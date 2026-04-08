@@ -1,0 +1,101 @@
+{
+  "id": "testing",
+  "label": "Testing",
+  "description": "Testing is one of the clearest signals of seniority in Laravel interviews. Mid-level candidates are expected to know feature tests, database assertions, mocking, and test strategy tradeoffs.",
+  "subtopics": [
+    {
+      "id": "feature-tests",
+      "label": "Feature Testing",
+      "levelLabel": "Quality",
+      "navHint": "Show how to test requests, responses, and DB side effects.",
+      "summary": "Feature tests are a common interview topic because they prove whether you can verify application behavior end to end without over-testing implementation details.",
+      "explanation": {
+        "en": "Feature tests exercise routes, middleware, validation, controllers, and database writes together, making them ideal for testing business workflows from the outside."
+      },
+      "details": {
+        "en": "A strong answer should explain the difference between feature tests and unit tests, how to use RefreshDatabase, when to fake notifications or queues, and how to write tests that describe behavior rather than framework internals. Interviewers often want to hear how you choose the right level of test for a given risk."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Assert a protected route requires auth",
+          "description": {
+            "en": "A simple feature test can verify that middleware and redirects are working as expected."
+          },
+          "code": "public function test_guest_is_redirected_from_dashboard(): void\n{\n    $response = $this->get('/dashboard');\n\n    $response->assertRedirect('/login');\n}"
+        },
+        {
+          "level": "intermediate",
+          "title": "Test validation failure",
+          "description": {
+            "en": "Interviewers often ask how to test bad input and ensure errors are returned correctly."
+          },
+          "code": "public function test_post_creation_requires_title_and_body(): void\n{\n    $user = User::factory()->create();\n\n    $response = $this->actingAs($user)->post('/posts', []);\n\n    $response->assertSessionHasErrors(['title', 'body']);\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Assert side effects with fakes",
+          "description": {
+            "en": "A more complete answer includes database assertions and side-effect verification."
+          },
+          "code": "public function test_order_creation_dispatches_confirmation_job(): void\n{\n    Queue::fake();\n\n    $user = User::factory()->create();\n    $product = Product::factory()->create(['stock' => 5]);\n\n    $response = $this->actingAs($user)->post('/orders', [\n        'items' => [\n            ['product_id' => $product->id, 'quantity' => 2],\n        ],\n    ]);\n\n    $response->assertRedirect();\n    $this->assertDatabaseHas('orders', ['customer_id' => $user->id]);\n    Queue::assertPushed(SendOrderConfirmationJob::class);\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "Test a multi-step checkout flow",
+          "description": {
+            "en": "A realistic interview example covers auth, validation, persistence, and queued side effects in one business workflow."
+          },
+          "code": "public function test_authenticated_customer_can_checkout_successfully(): void\n{\n    Queue::fake();\n    Notification::fake();\n\n    $customer = User::factory()->create();\n    $address = Address::factory()->for($customer)->create();\n    $product = Product::factory()->create(['stock' => 10, 'price' => 1999]);\n\n    $response = $this->actingAs($customer)->post('/checkout', [\n        'shipping_address_id' => $address->id,\n        'items' => [\n            ['product_id' => $product->id, 'quantity' => 2],\n        ],\n    ]);\n\n    $response->assertRedirect();\n    $this->assertDatabaseHas('orders', [\n        'customer_id' => $customer->id,\n        'status' => 'processing',\n    ]);\n    $this->assertDatabaseHas('order_items', [\n        'product_id' => $product->id,\n        'quantity' => 2,\n    ]);\n    Queue::assertPushed(CaptureOrderPaymentJob::class);\n}"
+        }
+      ]
+    },
+    {
+      "id": "mocking-and-isolation",
+      "label": "Mocking and Isolation",
+      "levelLabel": "Test Strategy",
+      "navHint": "Explain when to mock services and when not to.",
+      "summary": "Interviewers ask about mocking to understand whether you know how to isolate third-party dependencies without weakening the value of the test suite.",
+      "explanation": {
+        "en": "Mocks are most useful for external systems such as payment gateways, message brokers, or expensive integrations, while core application behavior is usually better covered with real feature tests."
+      },
+      "details": {
+        "en": "A good answer should distinguish between feature coverage and unit isolation. Mid-level candidates should know how to use Laravel's container binding, HTTP fake, queue fake, notification fake, and partial mocks without turning every test into a brittle implementation check."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Fake outbound HTTP requests",
+          "description": {
+            "en": "External HTTP calls should rarely hit real APIs in tests."
+          },
+          "code": "Http::fake([\n    'crm.example.com/*' => Http::response([\n        'success' => true,\n        'contact_id' => 'crm_123',\n    ], 200),\n]);"
+        },
+        {
+          "level": "intermediate",
+          "title": "Swap a service implementation",
+          "description": {
+            "en": "The container makes it easy to replace an integration during testing."
+          },
+          "code": "$gateway = Mockery::mock(BillingGateway::class);\n$gateway->shouldReceive('charge')->once()->andReturn((object) ['reference' => 'ch_123']);\n\n$this->app->instance(BillingGateway::class, $gateway);"
+        },
+        {
+          "level": "advanced",
+          "title": "Combine feature test with external fake",
+          "description": {
+            "en": "A strong test often uses the real application flow while only isolating the unstable boundary."
+          },
+          "code": "public function test_subscription_upgrade_calls_billing_gateway(): void\n{\n    Http::fake([\n        'billing.example.com/*' => Http::response([\n            'reference' => 'bill_456',\n            'status' => 'captured',\n        ], 200),\n    ]);\n\n    $account = Account::factory()->create();\n    $plan = Plan::factory()->create();\n\n    $this->actingAs($account->owner)->post(\"/billing/upgrade/{$plan->id}\")\n        ->assertRedirect();\n\n    Http::assertSent(fn ($request) => str_contains($request->url(), '/charges'));\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "Test webhook processing with isolation",
+          "description": {
+            "en": "Webhook interview questions are common because they combine validation, security, persistence, and async follow-up work."
+          },
+          "code": "public function test_payment_webhook_marks_invoice_paid(): void\n{\n    Queue::fake();\n\n    $invoice = Invoice::factory()->create(['status' => 'pending', 'provider_reference' => 'inv_001']);\n\n    $payload = [\n        'event' => 'invoice.paid',\n        'data' => [\n            'reference' => 'inv_001',\n            'amount' => 2500,\n        ],\n    ];\n\n    $this->postJson('/webhooks/billing', $payload, [\n        'X-Signature' => hash_hmac('sha256', json_encode($payload), config('services.billing.webhook_secret')),\n    ])->assertOk();\n\n    $this->assertDatabaseHas('invoices', [\n        'id' => $invoice->id,\n        'status' => 'paid',\n    ]);\n    Queue::assertPushed(SendInvoicePaidNotificationJob::class);\n}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "id": "performance",
+  "label": "Performance",
+  "description": "Performance questions are common for 3-4 year Laravel roles because they reveal how you debug slow queries, reduce load, and design scalable request handling.",
+  "subtopics": [
+    {
+      "id": "query-performance",
+      "label": "Query Performance and N+1",
+      "levelLabel": "Optimization",
+      "navHint": "Explain eager loading, indexing, and query reduction.",
+      "summary": "N+1 problems and slow queries are among the most common Laravel interview questions because they are frequent real-world production issues.",
+      "explanation": {
+        "en": "Laravel makes relationships easy to use, but careless loading can create dozens or hundreds of unnecessary queries. Strong developers know how to detect and fix this with eager loading, aggregates, and better query design."
+      },
+      "details": {
+        "en": "A strong answer should mention eager loading, conditional eager loading, aggregate queries like withCount, query logging tools, database indexes, pagination, chunking, and when to move heavy reporting queries into optimized read paths. Interviewers often want specific examples of what caused a slowdown and how you solved it."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Use eager loading",
+          "description": {
+            "en": "The classic answer to an N+1 interview question is eager loading related models."
+          },
+          "code": "$posts = Post::query()\n    ->with('author')\n    ->latest()\n    ->paginate(20);"
+        },
+        {
+          "level": "intermediate",
+          "title": "Add counts without loading full relationships",
+          "description": {
+            "en": "Aggregate helpers are useful when the UI only needs summary data."
+          },
+          "code": "$projects = Project::query()\n    ->withCount(['members', 'deployments'])\n    ->latest()\n    ->paginate(15);"
+        },
+        {
+          "level": "advanced",
+          "title": "Optimize admin dashboard query",
+          "description": {
+            "en": "A more complete interview answer should show filtering, eager loading, counts, and selective columns together."
+          },
+          "code": "$accounts = Account::query()\n    ->select(['id', 'name', 'status', 'created_at'])\n    ->with([\n        'owner:id,name,email',\n        'plan:id,name',\n    ])\n    ->withCount([\n        'projects',\n        'activeUsers',\n    ])\n    ->when($request->filled('status'), fn ($query) => $query->where('status', $request->status))\n    ->orderByDesc('created_at')\n    ->paginate(25);"
+        },
+        {
+          "level": "real-world",
+          "title": "Reporting endpoint with read optimization",
+          "description": {
+            "en": "A production reporting endpoint often avoids loading full models and instead returns a read-optimized dataset."
+          },
+          "code": "$report = DB::table('orders')\n    ->join('accounts', 'accounts.id', '=', 'orders.account_id')\n    ->selectRaw('accounts.name as account_name, COUNT(orders.id) as order_count, SUM(orders.total) as revenue')\n    ->whereBetween('orders.created_at', [$from, $to])\n    ->groupBy('accounts.id', 'accounts.name')\n    ->orderByDesc('revenue')\n    ->limit(50)\n    ->get();"
+        }
+      ]
+    },
+    {
+      "id": "cache-and-runtime-optimization",
+      "label": "Caching and Runtime Optimization",
+      "levelLabel": "Scalability",
+      "navHint": "Discuss caching, config optimization, and runtime tradeoffs.",
+      "summary": "Interviewers often ask how you improve application performance beyond just fixing SQL queries.",
+      "explanation": {
+        "en": "Laravel performance improvements often combine caching, queueing, configuration optimization, route caching, view caching, and reducing repeated expensive work inside the request."
+      },
+      "details": {
+        "en": "A good answer should explain what to cache, how to invalidate it safely, when cache can become stale or dangerous, and how deployment-time optimizations like config:cache and route:cache affect production behavior. Mid-level developers should also understand the tradeoffs of caching database-heavy dashboards and API responses."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Cache an expensive query result",
+          "description": {
+            "en": "Caching a repeated lookup is one of the easiest ways to reduce load."
+          },
+          "code": "$plans = Cache::remember('billing:plans', now()->addHour(), function () {\n    return Plan::query()->where('is_active', true)->orderBy('position')->get();\n});"
+        },
+        {
+          "level": "intermediate",
+          "title": "Invalidate cache after write",
+          "description": {
+            "en": "Interviewers often care whether you remember to keep cache consistent after updates."
+          },
+          "code": "public function update(UpdatePlanRequest $request, Plan $plan)\n{\n    $plan->update($request->validated());\n\n    Cache::forget('billing:plans');\n\n    return redirect()->route('plans.index');\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Tagged cache for dashboard segments",
+          "description": {
+            "en": "Tagged cache can help invalidate related cached fragments more deliberately."
+          },
+          "code": "$stats = Cache::tags(['dashboard', \"account:{$account->id}\"])\n    ->remember(\"account:{$account->id}:stats\", now()->addMinutes(15), function () use ($account) {\n        return [\n            'active_projects' => $account->projects()->active()->count(),\n            'open_invoices' => $account->invoices()->open()->count(),\n            'monthly_revenue' => $account->orders()->whereMonth('created_at', now()->month)->sum('total'),\n        ];\n    });"
+        },
+        {
+          "level": "real-world",
+          "title": "Production optimization checklist in deployment",
+          "description": {
+            "en": "A real interview answer should include both code-level and deployment-level performance improvements."
+          },
+          "code": "# typical production deploy optimizations\nphp artisan config:cache\nphp artisan route:cache\nphp artisan view:cache\nphp artisan event:cache\n\n# plus application-level runtime strategy\nCache::remember('homepage:featured-products', now()->addMinutes(10), function () {\n    return Product::query()\n        ->select(['id', 'name', 'slug', 'price'])\n        ->featured()\n        ->with('media:id,model_id,path')\n        ->limit(12)\n        ->get();\n});"
+        }
+      ]
+    }
+  ]
+}

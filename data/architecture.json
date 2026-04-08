@@ -1,0 +1,148 @@
+{
+  "id": "architecture",
+  "label": "Architecture",
+  "description": "Application architecture explains how responsibilities are split across controllers, services, repositories, and domain-focused classes so the codebase stays maintainable as features grow.",
+  "subtopics": [
+    {
+      "id": "application-architecture",
+      "label": "Application Architecture",
+      "levelLabel": "System Design",
+      "navHint": "High-level project structure and separation of responsibilities.",
+      "summary": "Good architecture helps a Laravel project remain readable, testable, and scalable by giving each part of the system a clear responsibility.",
+      "explanation": {
+        "en": "Application architecture is the way you organize controllers, services, repositories, models, jobs, events, and policies so features are easier to understand and change."
+      },
+      "details": {
+        "en": "In small projects, logic often starts inside routes or controllers. As the application becomes larger, that approach creates duplication and tightly coupled code. A better structure moves request handling to controllers, business logic to services, data access concerns to repositories where useful, and shared rules into dedicated classes. This improves maintainability, reduces accidental side effects, and makes testing each layer much easier."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Thin controller",
+          "description": {
+            "en": "A controller should mainly coordinate the request and delegate actual work to another layer."
+          },
+          "code": "public function store(StoreOrderRequest $request, OrderService $orderService)\n{\n    $order = $orderService->create($request->validated());\n\n    return redirect()->route('orders.show', $order);\n}"
+        },
+        {
+          "level": "intermediate",
+          "title": "Structured folders",
+          "description": {
+            "en": "Group code by responsibility so the project stays easy to navigate."
+          },
+          "code": "app/\n  Http/Controllers/\n  Services/\n  Repositories/\n  Models/\n  Policies/\n  Jobs/\n  Events/"
+        },
+        {
+          "level": "advanced",
+          "title": "Domain-centered module",
+          "description": {
+            "en": "A larger system may group related classes by domain instead of only by technical layer."
+          },
+          "code": "app/Domain/Billing/\n  Actions/CreateInvoice.php\n  DTOs/BillingCycleData.php\n  Exceptions/InvalidPlanTransition.php\n  Repositories/BillingRepository.php\n  Services/BillingService.php"
+        },
+        {
+          "level": "real-world",
+          "title": "Order processing workflow",
+          "description": {
+            "en": "A production order workflow usually combines validation, inventory checks, payment handling, persistence, events, and notifications through separate layers."
+          },
+          "code": "class OrderController extends Controller\n{\n    public function store(StoreOrderRequest $request, OrderService $orders)\n    {\n        $order = $orders->place(\n            customer: $request->user(),\n            payload: $request->validated(),\n        );\n\n        return redirect()->route('orders.show', $order)\n            ->with('status', 'Order placed successfully.');\n    }\n}\n\nclass OrderService\n{\n    public function __construct(\n        private InventoryService $inventory,\n        private PaymentGateway $payments,\n        private OrderRepository $orders,\n    ) {}\n\n    public function place(User $customer, array $payload): Order\n    {\n        return DB::transaction(function () use ($customer, $payload) {\n            $items = $this->inventory->reserveItems($payload['items']);\n            $total = collect($items)->sum('line_total');\n\n            $order = $this->orders->createPending($customer, $items, $total);\n\n            $this->payments->charge(\n                customer: $customer,\n                amount: $order->total,\n                reference: $order->number,\n            );\n\n            $order->markAsPaid();\n            event(new OrderPlaced($order));\n            dispatch(new SendOrderConfirmationJob($order));\n\n            return $order->fresh(['items.product', 'customer']);\n        });\n    }\n}"
+        }
+      ]
+    },
+    {
+      "id": "service-layer",
+      "label": "Service Layer",
+      "levelLabel": "Business Logic",
+      "navHint": "Move complex business rules out of controllers.",
+      "summary": "A service layer contains business logic that should not live directly inside controllers, models, or views.",
+      "explanation": {
+        "en": "Services are useful when a feature involves multiple steps, business rules, integrations, or actions that need to be reused from different places in the application."
+      },
+      "details": {
+        "en": "A service class usually receives validated data, performs business checks, coordinates model operations, and triggers related workflows such as events, mail, or queued jobs. This keeps controllers small and prevents fat models overloaded with unrelated responsibilities. Services are especially useful for checkout flows, billing rules, reporting logic, onboarding sequences, and permission-sensitive business actions."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Create a service class",
+          "description": {
+            "en": "Place reusable business logic in a dedicated service instead of directly inside the controller."
+          },
+          "code": "class UserRegistrationService\n{\n    public function register(array $data): User\n    {\n        return User::create($data);\n    }\n}"
+        },
+        {
+          "level": "intermediate",
+          "title": "Controller using a service",
+          "description": {
+            "en": "Inject the service into the controller and keep the controller action focused on HTTP concerns."
+          },
+          "code": "public function store(RegisterRequest $request, UserRegistrationService $service)\n{\n    $user = $service->register($request->validated());\n\n    return redirect()->route('users.show', $user);\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Service coordinating multiple operations",
+          "description": {
+            "en": "A service can handle transactions, related models, and follow-up actions in one controlled workflow."
+          },
+          "code": "DB::transaction(function () use ($data) {\n    $order = Order::create($data);\n    $this->inventoryService->reserve($order);\n    $this->paymentService->charge($order);\n    event(new OrderPlaced($order));\n});"
+        },
+        {
+          "level": "real-world",
+          "title": "Subscription upgrade flow",
+          "description": {
+            "en": "A production service may validate the plan, apply proration, store billing records, and dispatch notifications."
+          },
+          "code": "class SubscriptionService\n{\n    public function __construct(\n        private BillingGateway $billing,\n        private SubscriptionRepository $subscriptions,\n        private InvoiceService $invoices,\n    ) {}\n\n    public function upgrade(Account $account, Plan $plan): Subscription\n    {\n        $current = $this->subscriptions->activeForAccount($account);\n\n        if (! $current || ! $current->canUpgradeTo($plan)) {\n            throw ValidationException::withMessages([\n                'plan' => 'The selected plan is not a valid upgrade path.',\n            ]);\n        }\n\n        return DB::transaction(function () use ($account, $plan, $current) {\n            $proration = $current->calculateProrationFor($plan);\n\n            $charge = $this->billing->chargeProration(\n                account: $account,\n                amount: $proration->amount,\n                description: \"Upgrade from {$current->plan->name} to {$plan->name}\",\n            );\n\n            $subscription = $this->subscriptions->upgrade(\n                current: $current,\n                newPlan: $plan,\n                chargeReference: $charge->reference,\n            );\n\n            $this->invoices->recordUpgrade($subscription, $charge, $proration);\n\n            event(new SubscriptionUpgraded($subscription));\n            Notification::send($account->owners, new PlanUpgradedNotification($subscription));\n\n            return $subscription->fresh(['plan']);\n        });\n    }\n}"
+        }
+      ]
+    },
+    {
+      "id": "repository-pattern",
+      "label": "Repository Pattern",
+      "levelLabel": "Data Access",
+      "navHint": "Abstract complex queries and persistence concerns.",
+      "summary": "A repository provides a focused place for database access logic when queries become complex or need to be reused across the application.",
+      "explanation": {
+        "en": "Repositories are not mandatory in every Laravel project, but they can help when you want to isolate complex queries, switch data sources, or reduce duplication in data access logic."
+      },
+      "details": {
+        "en": "A repository should focus on fetching, storing, or updating data. It should not become a dumping ground for business decisions. A common approach is to let the service layer decide what should happen, while the repository handles how records are queried or persisted. This separation is valuable in reporting modules, search systems, analytics queries, and integration-heavy applications where data logic is more involved than simple Eloquent calls."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Simple repository method",
+          "description": {
+            "en": "Move a reusable query into a repository so controllers and services do not repeat it."
+          },
+          "code": "class UserRepository\n{\n    public function findActiveByEmail(string $email): ?User\n    {\n        return User::query()\n            ->where('email', $email)\n            ->where('is_active', true)\n            ->first();\n    }\n}"
+        },
+        {
+          "level": "intermediate",
+          "title": "Service using a repository",
+          "description": {
+            "en": "Let the service use the repository for data access while keeping the business rule in the service."
+          },
+          "code": "class LoginService\n{\n    public function __construct(private UserRepository $users) {}\n\n    public function attempt(string $email): ?User\n    {\n        return $this->users->findActiveByEmail($email);\n    }\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Repository for reporting queries",
+          "description": {
+            "en": "Repositories can centralize large aggregate queries used in dashboards and exports."
+          },
+          "code": "public function monthlyRevenue(Carbon $from, Carbon $to): Collection\n{\n    return Order::query()\n        ->selectRaw('DATE(created_at) as day, SUM(total) as revenue')\n        ->whereBetween('created_at', [$from, $to])\n        ->groupBy('day')\n        ->get();\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "External source abstraction",
+          "description": {
+            "en": "A repository can hide whether data comes from MySQL, Redis, or an external API so the service layer stays stable."
+          },
+          "code": "interface ProductCatalogRepository\n{\n    public function search(string $term, int $storeId): array;\n}\n\nclass ExternalProductCatalogRepository implements ProductCatalogRepository\n{\n    public function __construct(\n        private HttpProductClient $client,\n        private CacheRepository $cache,\n    ) {}\n\n    public function search(string $term, int $storeId): array\n    {\n        return $this->cache->remember(\n            key: \"catalog:{$storeId}:\".md5($term),\n            ttl: now()->addMinutes(10),\n            callback: function () use ($term, $storeId) {\n                $response = $this->client->get('/catalog/search', [\n                    'query' => $term,\n                    'store_id' => $storeId,\n                    'include_inventory' => true,\n                ]);\n\n                return collect($response['items'])\n                    ->map(fn (array $item) => [\n                        'sku' => $item['sku'],\n                        'name' => $item['name'],\n                        'price' => $item['price'],\n                        'stock' => $item['inventory']['available'] ?? 0,\n                    ])\n                    ->all();\n            }\n        );\n    }\n}"
+        }
+      ]
+    }
+  ]
+}

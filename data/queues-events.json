@@ -1,0 +1,101 @@
+{
+  "id": "queues-events",
+  "label": "Queues & Events",
+  "description": "Queues, jobs, listeners, and events are popular interview topics because they reveal whether you know how to scale work beyond the request-response cycle.",
+  "subtopics": [
+    {
+      "id": "jobs-and-queues",
+      "label": "Jobs and Queues",
+      "levelLabel": "Scalability",
+      "navHint": "Explain why heavy work should leave the request cycle.",
+      "summary": "Interviewers frequently ask when a task should be queued and how Laravel workers process background jobs.",
+      "explanation": {
+        "en": "Queues move slow or retryable work such as emails, imports, report generation, and webhook processing out of the HTTP request so user-facing responses stay fast."
+      },
+      "details": {
+        "en": "A strong answer should explain drivers, workers, retries, failed jobs, backoff strategies, idempotency, and why some jobs should only dispatch after database commit. Mid-level Laravel engineers are also expected to know how queue isolation, timeout handling, and Horizon-style monitoring support production reliability."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Dispatch a background job",
+          "description": {
+            "en": "A standard question is how to queue an expensive task instead of doing it during the request."
+          },
+          "code": "dispatch(new SendWelcomeEmailJob($user));"
+        },
+        {
+          "level": "intermediate",
+          "title": "Queue a report generation task",
+          "description": {
+            "en": "Report exports are a common example of work that should be processed in the background."
+          },
+          "code": "class GenerateSalesReportJob implements ShouldQueue\n{\n    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;\n\n    public int $timeout = 120;\n    public int $tries = 3;\n\n    public function __construct(public int $reportId) {}\n\n    public function handle(ReportService $reports): void\n    {\n        $reports->generateAndStore($this->reportId);\n    }\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Retry and backoff strategy",
+          "description": {
+            "en": "Mid-level candidates are often asked how they would deal with flaky third-party services."
+          },
+          "code": "class SyncCrmContactJob implements ShouldQueue\n{\n    public int $tries = 5;\n\n    public function backoff(): array\n    {\n        return [30, 60, 120, 300];\n    }\n\n    public function handle(CrmClient $client): void\n    {\n        $client->syncContact($this->contactId);\n    }\n\n    public function failed(Throwable $exception): void\n    {\n        Log::error('CRM sync failed', [\n            'contact_id' => $this->contactId,\n            'message' => $exception->getMessage(),\n        ]);\n    }\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "Post-checkout async workflow",
+          "description": {
+            "en": "A practical workflow might capture payment, send email, sync analytics, and notify external systems after an order is created."
+          },
+          "code": "DB::afterCommit(function () use ($order) {\n    Bus::chain([\n        new CapturePaymentJob($order->id),\n        new IssueInvoiceJob($order->id),\n        new SyncOrderToErpJob($order->id),\n        new SendOrderConfirmationEmailJob($order->id),\n    ])->onQueue('orders')->dispatch();\n});"
+        }
+      ]
+    },
+    {
+      "id": "events-and-listeners",
+      "label": "Events and Listeners",
+      "levelLabel": "Decoupling",
+      "navHint": "Show how Laravel separates actions that react to a domain event.",
+      "summary": "Events and listeners appear in interviews when teams want to measure whether you can decouple follow-up work from the main business action.",
+      "explanation": {
+        "en": "Events represent something important that happened in the application, while listeners react to that event without tightly coupling every side effect to the original service."
+      },
+      "details": {
+        "en": "A good answer should explain event-driven flow, listener registration, queued listeners, and why events improve extensibility when multiple parts of the system care about the same business action. Mid-level developers are expected to avoid using events as vague replacements for all business logic and instead keep the core action explicit."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Fire an event after a business action",
+          "description": {
+            "en": "The simplest form is dispatching an event after a model or service action completes."
+          },
+          "code": "event(new UserRegistered($user));"
+        },
+        {
+          "level": "intermediate",
+          "title": "Listener reacting to an event",
+          "description": {
+            "en": "Listeners allow the application to respond to the same event in multiple ways."
+          },
+          "code": "class SendWelcomeSequence implements ShouldQueue\n{\n    public function handle(UserRegistered $event): void\n    {\n        Mail::to($event->user)->send(new WelcomeMail($event->user));\n    }\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Multiple listeners for one event",
+          "description": {
+            "en": "An interviewer may ask how to keep side effects separated when one action should trigger analytics, notifications, and logging."
+          },
+          "code": "protected $listen = [\n    OrderPlaced::class => [\n        ReserveInventory::class,\n        SendOrderNotifications::class,\n        SyncOrderAnalytics::class,\n        CreateAccountingEntries::class,\n    ],\n];"
+        },
+        {
+          "level": "real-world",
+          "title": "Subscription event fan-out",
+          "description": {
+            "en": "A real SaaS product often reacts to subscription changes in multiple bounded contexts."
+          },
+          "code": "class SubscriptionUpgraded\n{\n    public function __construct(public Subscription $subscription) {}\n}\n\nclass UpdateFeatureLimits implements ShouldQueue\n{\n    public function handle(SubscriptionUpgraded $event): void\n    {\n        app(FeatureLimitService::class)->syncForAccount($event->subscription->account);\n    }\n}\n\nclass NotifyBillingOwners implements ShouldQueue\n{\n    public function handle(SubscriptionUpgraded $event): void\n    {\n        Notification::send(\n            $event->subscription->account->owners,\n            new PlanUpgradedNotification($event->subscription)\n        );\n    }\n}"
+        }
+      ]
+    }
+  ]
+}

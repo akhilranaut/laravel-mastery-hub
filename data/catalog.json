@@ -1,0 +1,57 @@
+[
+  {
+    "id": "architecture",
+    "label": "Architecture",
+    "file": "data/architecture.json"
+  },
+  {
+    "id": "authentication",
+    "label": "Authentication",
+    "file": "data/authentication.json"
+  },
+  {
+    "id": "validation",
+    "label": "Validation",
+    "file": "data/validation.json"
+  },
+  {
+    "id": "database",
+    "label": "Database",
+    "file": "data/database.json"
+  },
+  {
+    "id": "queues-events",
+    "label": "Queues & Events",
+    "file": "data/queues-events.json"
+  },
+  {
+    "id": "testing",
+    "label": "Testing",
+    "file": "data/testing.json"
+  },
+  {
+    "id": "performance",
+    "label": "Performance",
+    "file": "data/performance.json"
+  },
+  {
+    "id": "laravel",
+    "label": "Laravel",
+    "file": "data/laravel.json"
+  },
+  {
+    "id": "routing",
+    "label": "Routing",
+    "file": "data/routing.json"
+  },
+  {
+    "id": "middleware",
+    "label": "Middleware",
+    "file": "data/middleware.json"
+  },
+  {
+    "id": "eloquent",
+    "label": "Eloquent",
+    "file": "data/eloquent.json"
+  }
+]

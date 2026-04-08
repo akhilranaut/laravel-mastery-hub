@@ -1,0 +1,60 @@
+{
+  "id": "middleware",
+  "label": "Middleware",
+  "description": "Middleware sits between the request and your application logic. It is a scalable place for authentication, logging, throttling, and request filtering.",
+  "subtopics": [
+    {
+      "id": "middleware-basics",
+      "label": "Middleware Basics",
+      "levelLabel": "Core Topic",
+      "navHint": "What middleware does and where it runs.",
+      "summary": "Middleware inspects or modifies a request before it reaches your controller, and can also handle the response after your controller runs.",
+      "explanation": {
+        "en": "Middleware is ideal for cross-cutting rules such as auth checks, trimming input, maintenance mode, or rate limiting.",
+        "hi": "Middleware cross-cutting rules के लिए उपयुक्त होता है, जैसे auth checks, input trimming, maintenance mode या rate limiting।"
+      },
+      "details": {
+        "en": "It helps you avoid duplicating the same checks in every controller method. Instead, shared rules are defined once and attached to routes or groups.",
+        "hi": "इससे हर controller method में वही checks दोहराने की जरूरत नहीं पड़ती। Shared rules को एक बार define करके routes या groups पर attach किया जा सकता है।"
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Auth middleware",
+          "description": {
+            "en": "Protect a route so only logged-in users can access it.",
+            "hi": "किसी route को सुरक्षित करें ताकि केवल logged-in users ही उसे access कर सकें।"
+          },
+          "code": "Route::middleware('auth')->get('/account', [AccountController::class, 'show']);"
+        },
+        {
+          "level": "intermediate",
+          "title": "Custom middleware class",
+          "description": {
+            "en": "Create a reusable rule for a business-specific check.",
+            "hi": "किसी business-specific check के लिए reusable rule बनाइए।"
+          },
+          "code": "public function handle(Request $request, Closure $next): Response\n{\n    if (! $request->user()?->is_active) {\n        abort(403);\n    }\n\n    return $next($request);\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Middleware alias registration",
+          "description": {
+            "en": "Register a short alias so your routes stay readable.",
+            "hi": "एक short alias register कीजिए ताकि routes readable बने रहें।"
+          },
+          "code": "->withMiddleware(function (Middleware $middleware) {\n    $middleware->alias([\n        'active.user' => EnsureUserIsActive::class,\n    ]);\n});"
+        },
+        {
+          "level": "real-world",
+          "title": "Subscription gate",
+          "description": {
+            "en": "SaaS applications often verify subscription state before allowing premium feature access.",
+            "hi": "SaaS applications premium feature access देने से पहले subscription state को verify करती हैं।"
+          },
+          "code": "Route::middleware(['auth', 'active.user', 'subscribed'])->group(function () {\n    Route::get('/billing/reports', [BillingReportController::class, 'index']);\n});"
+        }
+      ]
+    }
+  ]
+}

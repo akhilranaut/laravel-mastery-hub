@@ -1,0 +1,101 @@
+{
+  "id": "authentication",
+  "label": "Authentication",
+  "description": "Authentication and authorization questions are common in mid-level Laravel interviews because they reveal how well you understand guards, middleware, policies, and API security.",
+  "subtopics": [
+    {
+      "id": "guards-and-auth",
+      "label": "Guards and Authentication Flow",
+      "levelLabel": "Interview Core",
+      "navHint": "Explain guards, sessions, and token-based auth clearly.",
+      "summary": "Interviewers often ask how Laravel authenticates web users versus API consumers and where guards fit into that flow.",
+      "explanation": {
+        "en": "A guard defines how users are authenticated for each request. In Laravel, the web guard usually uses sessions, while API authentication may use Sanctum or Passport with tokens."
+      },
+      "details": {
+        "en": "A strong answer should explain the difference between authentication and authorization, how the auth middleware works, how guards map to providers, and why a web session flow differs from a stateless API flow. Mid-level candidates are also expected to know how login, logout, remember tokens, and current-user resolution happen through the Auth facade and request lifecycle."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Protect a route with auth middleware",
+          "description": {
+            "en": "A common starter question is how to ensure only authenticated users can access a route."
+          },
+          "code": "Route::middleware('auth')->group(function () {\n    Route::get('/dashboard', [DashboardController::class, 'index']);\n    Route::get('/profile', [ProfileController::class, 'show']);\n});"
+        },
+        {
+          "level": "intermediate",
+          "title": "Use a custom guard for admins",
+          "description": {
+            "en": "Interviewers may ask when multiple guards are useful and how to apply them."
+          },
+          "code": "Route::middleware('auth:admin')->prefix('admin')->group(function () {\n    Route::get('/reports', [AdminReportController::class, 'index']);\n    Route::get('/users', [AdminUserController::class, 'index']);\n});"
+        },
+        {
+          "level": "advanced",
+          "title": "Authenticate a request manually",
+          "description": {
+            "en": "You may need to explain how Laravel resolves a user and how manual login works in a controller or service."
+          },
+          "code": "public function store(LoginRequest $request)\n{\n    if (! Auth::attempt($request->only('email', 'password'), $request->boolean('remember'))) {\n        throw ValidationException::withMessages([\n            'email' => 'The provided credentials are incorrect.',\n        ]);\n    }\n\n    $request->session()->regenerate();\n\n    return redirect()->intended('/dashboard');\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "Sanctum-protected SPA/API flow",
+          "description": {
+            "en": "A realistic interview scenario is explaining how a frontend app logs in, receives session or token-based auth, and calls protected API routes."
+          },
+          "code": "Route::prefix('api')->middleware(['auth:sanctum', 'verified'])->group(function () {\n    Route::get('/me', fn (Request $request) => new UserResource($request->user()));\n    Route::post('/teams/{team}/invite', [TeamInvitationController::class, 'store']);\n    Route::delete('/tokens/{token}', [TokenController::class, 'destroy']);\n});\n\nclass LoginController extends Controller\n{\n    public function store(LoginRequest $request): JsonResponse\n    {\n        if (! Auth::attempt($request->validated())) {\n            throw ValidationException::withMessages([\n                'email' => 'Invalid credentials.',\n            ]);\n        }\n\n        $request->session()->regenerate();\n\n        return response()->json([\n            'user' => new UserResource($request->user()),\n        ]);\n    }\n}"
+        }
+      ]
+    },
+    {
+      "id": "policies-and-gates",
+      "label": "Policies and Gates",
+      "levelLabel": "Authorization",
+      "navHint": "Describe per-user permissions and resource access checks.",
+      "summary": "Policies and gates are a frequent interview topic because they show whether you know how to enforce authorization beyond basic login checks.",
+      "explanation": {
+        "en": "Policies organize authorization rules around a model or resource, while gates are useful for simpler permission checks that do not need a full policy class."
+      },
+      "details": {
+        "en": "A mid-level Laravel developer should be able to explain when to use a policy, how Laravel auto-resolves policy methods like view, update, and delete, and how authorization integrates with controllers, Blade, middleware, and API responses. Strong answers also mention preventing insecure direct object access and keeping authorization logic out of controllers."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Authorize a controller action",
+          "description": {
+            "en": "A simple but important pattern is authorizing access before showing or mutating a resource."
+          },
+          "code": "public function update(UpdatePostRequest $request, Post $post)\n{\n    $this->authorize('update', $post);\n\n    $post->update($request->validated());\n\n    return redirect()->route('posts.show', $post);\n}"
+        },
+        {
+          "level": "intermediate",
+          "title": "Define a post policy",
+          "description": {
+            "en": "You should be able to explain how policies centralize resource-specific authorization rules."
+          },
+          "code": "class PostPolicy\n{\n    public function update(User $user, Post $post): bool\n    {\n        return $user->id === $post->author_id || $user->hasRole('editor');\n    }\n\n    public function delete(User $user, Post $post): bool\n    {\n        return $user->hasRole('admin');\n    }\n}"
+        },
+        {
+          "level": "advanced",
+          "title": "Gate for cross-cutting capability",
+          "description": {
+            "en": "Gates are often useful for non-resource actions such as access to operational tools."
+          },
+          "code": "Gate::define('view-horizon-dashboard', function (User $user) {\n    return $user->hasAnyRole(['admin', 'devops']);\n});\n\nRoute::get('/ops/horizon', HorizonDashboardController::class)\n    ->middleware('can:view-horizon-dashboard');"
+        },
+        {
+          "level": "real-world",
+          "title": "Team-based project access",
+          "description": {
+            "en": "Real interview questions often ask how you would ensure users only access data belonging to their team or tenant."
+          },
+          "code": "class ProjectPolicy\n{\n    public function view(User $user, Project $project): bool\n    {\n        return $user->teams()->whereKey($project->team_id)->exists();\n    }\n\n    public function update(User $user, Project $project): bool\n    {\n        return $user->teams()\n            ->whereKey($project->team_id)\n            ->wherePivotIn('role', ['owner', 'manager'])\n            ->exists();\n    }\n}\n\npublic function show(Project $project)\n{\n    $this->authorize('view', $project);\n\n    return new ProjectResource($project->load('members', 'latestDeployments'));\n}"
+        }
+      ]
+    }
+  ]
+}

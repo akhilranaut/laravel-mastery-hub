@@ -1,0 +1,101 @@
+{
+  "id": "database",
+  "label": "Database",
+  "description": "Database interview questions for mid-level Laravel developers usually focus on migrations, transactions, indexing, relationships, and query design.",
+  "subtopics": [
+    {
+      "id": "migrations-schema-design",
+      "label": "Migrations and Schema Design",
+      "levelLabel": "Database Design",
+      "navHint": "Discuss schema evolution, indexes, and safe migrations.",
+      "summary": "Interviewers often ask how you design tables, add indexes, and evolve production schemas without breaking live systems.",
+      "explanation": {
+        "en": "Laravel migrations provide a versioned way to manage schema changes, but experienced developers should also understand index selection, foreign keys, nullable transitions, and production-safe rollouts."
+      },
+      "details": {
+        "en": "A good answer should cover idempotent schema evolution, splitting risky changes into multiple deploys, backfilling data before adding constraints, and using indexes that support the application query patterns. Mid-level candidates are often expected to explain composite indexes, foreign key tradeoffs, and how to avoid locking large tables for too long during deployments."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Create a table with foreign keys",
+          "description": {
+            "en": "A baseline interview question is how to define columns, relationships, and timestamps using migrations."
+          },
+          "code": "Schema::create('projects', function (Blueprint $table) {\n    $table->id();\n    $table->foreignId('team_id')->constrained()->cascadeOnDelete();\n    $table->string('name');\n    $table->text('description')->nullable();\n    $table->timestamps();\n});"
+        },
+        {
+          "level": "intermediate",
+          "title": "Add useful indexes",
+          "description": {
+            "en": "Interviewers frequently ask how you support common query patterns with indexes."
+          },
+          "code": "Schema::table('orders', function (Blueprint $table) {\n    $table->index(['account_id', 'status']);\n    $table->index(['created_at']);\n    $table->unique(['account_id', 'external_reference']);\n});"
+        },
+        {
+          "level": "advanced",
+          "title": "Production-safe schema rollout",
+          "description": {
+            "en": "Large tables often require a multi-step migration strategy rather than a single risky migration."
+          },
+          "code": "// deploy 1: add nullable column\nSchema::table('users', function (Blueprint $table) {\n    $table->string('timezone')->nullable()->after('email');\n});\n\n// backfill with queued job or command\nUser::query()->whereNull('timezone')->chunkById(500, function ($users) {\n    foreach ($users as $user) {\n        $user->updateQuietly(['timezone' => 'UTC']);\n    }\n});\n\n// deploy 2: enforce constraint\nSchema::table('users', function (Blueprint $table) {\n    $table->string('timezone')->default('UTC')->nullable(false)->change();\n});"
+        },
+        {
+          "level": "real-world",
+          "title": "Audit-friendly billing schema",
+          "description": {
+            "en": "Real systems usually need schemas that support historical billing data, reconciliation, and reporting."
+          },
+          "code": "Schema::create('subscriptions', function (Blueprint $table) {\n    $table->id();\n    $table->foreignId('account_id')->constrained()->cascadeOnDelete();\n    $table->foreignId('plan_id')->constrained();\n    $table->string('provider_reference')->nullable();\n    $table->string('status')->index();\n    $table->timestamp('renews_at')->nullable()->index();\n    $table->timestamp('canceled_at')->nullable();\n    $table->timestamps();\n});\n\nSchema::create('subscription_invoices', function (Blueprint $table) {\n    $table->id();\n    $table->foreignId('subscription_id')->constrained()->cascadeOnDelete();\n    $table->string('invoice_number')->unique();\n    $table->decimal('subtotal', 12, 2);\n    $table->decimal('tax_total', 12, 2)->default(0);\n    $table->decimal('grand_total', 12, 2);\n    $table->timestamp('issued_at')->index();\n    $table->timestamps();\n});"
+        }
+      ]
+    },
+    {
+      "id": "transactions-and-consistency",
+      "label": "Transactions and Consistency",
+      "levelLabel": "Data Integrity",
+      "navHint": "Show where DB transactions matter in business workflows.",
+      "summary": "Transaction handling is a common interview topic because it reveals whether you understand atomic writes and data consistency in real business flows.",
+      "explanation": {
+        "en": "Transactions ensure a group of database changes either all succeed together or all fail together, which is critical for money movement, inventory, account state, and multi-step writes."
+      },
+      "details": {
+        "en": "A strong answer should explain when a transaction is required, what should be kept outside the transaction, and why external side effects like emails or third-party API calls need careful coordination. Mid-level developers are expected to know how transactions interact with queued jobs, retries, and concurrency."
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Atomic create of related records",
+          "description": {
+            "en": "Creating related records together is a simple example of where a transaction is useful."
+          },
+          "code": "DB::transaction(function () use ($data) {\n    $order = Order::create($data['order']);\n\n    foreach ($data['items'] as $item) {\n        $order->items()->create($item);\n    }\n});"
+        },
+        {
+          "level": "intermediate",
+          "title": "Inventory reservation flow",
+          "description": {
+            "en": "Interviewers often ask how you prevent partial writes when stock is updated along with an order."
+          },
+          "code": "DB::transaction(function () use ($product, $quantity) {\n    $product->refresh();\n\n    if ($product->stock < $quantity) {\n        throw ValidationException::withMessages([\n            'quantity' => 'Not enough stock available.',\n        ]);\n    }\n\n    $product->decrement('stock', $quantity);\n    Reservation::create([\n        'product_id' => $product->id,\n        'quantity' => $quantity,\n    ]);\n});"
+        },
+        {
+          "level": "advanced",
+          "title": "Lock rows to handle concurrency",
+          "description": {
+            "en": "A deeper interview question is how to avoid race conditions when multiple users update the same record."
+          },
+          "code": "DB::transaction(function () use ($accountId, $amount) {\n    $wallet = Wallet::query()\n        ->where('account_id', $accountId)\n        ->lockForUpdate()\n        ->firstOrFail();\n\n    if ($wallet->balance < $amount) {\n        throw new DomainException('Insufficient balance.');\n    }\n\n    $wallet->decrement('balance', $amount);\n\n    WalletLedger::create([\n        'wallet_id' => $wallet->id,\n        'type' => 'debit',\n        'amount' => $amount,\n    ]);\n});"
+        },
+        {
+          "level": "real-world",
+          "title": "Checkout with deferred side effects",
+          "description": {
+            "en": "A production answer should distinguish between transactional writes and side effects that should happen only after commit."
+          },
+          "code": "DB::transaction(function () use ($cart, $customer) {\n    $order = Order::create([\n        'customer_id' => $customer->id,\n        'status' => 'processing',\n        'total' => $cart->total(),\n    ]);\n\n    foreach ($cart->items() as $line) {\n        $product = Product::query()->whereKey($line->product_id)->lockForUpdate()->firstOrFail();\n\n        if ($product->stock < $line->quantity) {\n            throw new DomainException(\"Insufficient stock for {$product->name}\");\n        }\n\n        $product->decrement('stock', $line->quantity);\n\n        $order->items()->create([\n            'product_id' => $product->id,\n            'quantity' => $line->quantity,\n            'unit_price' => $line->price,\n        ]);\n    }\n\n    DB::afterCommit(function () use ($order) {\n        dispatch(new CaptureOrderPaymentJob($order));\n        dispatch(new SendOrderConfirmationJob($order));\n    });\n});"
+        }
+      ]
+    }
+  ]
+}

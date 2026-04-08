@@ -1,0 +1,113 @@
+{
+  "id": "laravel",
+  "label": "Laravel",
+  "description": "Core Laravel concepts, request lifecycle basics, and the framework structure you need before moving into individual features.",
+  "subtopics": [
+    {
+      "id": "what-is-laravel",
+      "label": "What is Laravel?",
+      "levelLabel": "Foundation",
+      "navHint": "Framework overview, philosophy, and primary use cases.",
+      "summary": "Laravel is a PHP framework designed to make modern web application development expressive, organized, and faster to maintain.",
+      "explanation": {
+        "en": "Laravel gives developers a structured way to build web applications with routing, controllers, database access, validation, queues, and authentication already integrated into a coherent framework.",
+        "hi": "Laravel एक PHP framework है जो routing, controller, database access, validation, queue और authentication जैसे features को एक व्यवस्थित structure में उपलब्ध कराता है।"
+      },
+      "details": {
+        "en": "It follows MVC-style separation, includes developer-friendly tooling like Artisan, and reduces repetitive setup by offering conventions for common application architecture. This makes it suitable for dashboards, APIs, SaaS products, admin panels, and custom business applications.",
+        "hi": "यह MVC शैली का separation follow करता है, Artisan जैसे tools देता है, और बार-बार होने वाले setup को कम करता है। इसी वजह से यह dashboards, APIs, SaaS products, admin panels और custom business applications के लिए उपयुक्त है।"
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Return a welcome page",
+          "description": {
+            "en": "A route can directly return a view so a beginner can understand how Laravel responds to a browser request.",
+            "hi": "एक route सीधे view return कर सकता है, जिससे beginner समझ सकता है कि browser request पर Laravel कैसे respond करता है।"
+          },
+          "code": "Route::get('/', function () {\n    return view('welcome');\n});"
+        },
+        {
+          "level": "intermediate",
+          "title": "Controller-based page flow",
+          "description": {
+            "en": "Move logic from the route into a controller so the application stays organized as features grow.",
+            "hi": "जैसे-जैसे features बढ़ते हैं, route से logic हटाकर उसे controller में रखना application को व्यवस्थित बनाए रखता है।"
+          },
+          "code": "Route::get('/dashboard', [DashboardController::class, 'index']);"
+        },
+        {
+          "level": "advanced",
+          "title": "Service container injection",
+          "description": {
+            "en": "Laravel can automatically inject dependencies into controllers and services using the container.",
+            "hi": "Laravel service container के माध्यम से dependencies को अपने आप inject कर सकता है।"
+          },
+          "code": "public function __construct(private ReportService $reportService)\n{\n}"
+        },
+        {
+          "level": "real-world",
+          "title": "Build a SaaS admin panel",
+          "description": {
+            "en": "A real Laravel app commonly combines routes, middleware, validation, mail, queues, and Eloquent models in one business workflow.",
+            "hi": "एक वास्तविक Laravel app में routes, middleware, validation, mail, queues और Eloquent models मिलकर एक business workflow बनाते हैं।"
+          },
+          "code": "Route::middleware(['auth', 'verified'])->group(function () {\n    Route::resource('projects', ProjectController::class);\n});"
+        }
+      ]
+    },
+    {
+      "id": "request-lifecycle",
+      "label": "Request Lifecycle",
+      "levelLabel": "Architecture",
+      "navHint": "How a request enters Laravel and reaches your code.",
+      "summary": "Every Laravel request passes through a bootstrap phase, middleware pipeline, routing layer, and finally to your controller or closure.",
+      "explanation": {
+        "en": "Understanding the request lifecycle helps you debug where an issue is happening: before routing, during middleware, inside a controller, or after the response is prepared.",
+        "hi": "Request lifecycle समझने से आप आसानी से पहचान सकते हैं कि समस्या routing से पहले, middleware में, controller के अंदर, या response phase में कहाँ हो रही है।"
+      },
+      "details": {
+        "en": "The framework boots from the public entry point, resolves the application container, processes middleware, matches a route, runs the assigned action, and sends the response back through terminating middleware. This flow explains where authentication, logging, validation, and exception handling plug in.",
+        "hi": "Framework public entry point से boot होता है, application container को resolve करता है, middleware process करता है, route match करता है, assigned action चलाता है, और response को terminating middleware के माध्यम से वापस भेजता है। इसी flow में authentication, logging, validation और exception handling जुड़ते हैं।"
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Entry route",
+          "description": {
+            "en": "A simple route helps explain that the router receives the request after the app is bootstrapped.",
+            "hi": "एक simple route यह समझाने में मदद करता है कि app bootstrap होने के बाद router request प्राप्त करता है।"
+          },
+          "code": "Route::get('/health', fn () => response()->json(['ok' => true]));"
+        },
+        {
+          "level": "intermediate",
+          "title": "Middleware in the flow",
+          "description": {
+            "en": "Insert middleware between the request and the controller to inspect or modify traffic.",
+            "hi": "Request और controller के बीच middleware जोड़कर traffic को inspect या modify किया जा सकता है।"
+          },
+          "code": "Route::middleware('auth')->get('/profile', [ProfileController::class, 'show']);"
+        },
+        {
+          "level": "advanced",
+          "title": "Custom exception rendering",
+          "description": {
+            "en": "Exception handling hooks into the lifecycle to convert failures into user-friendly responses.",
+            "hi": "Exception handling lifecycle का हिस्सा है, जो errors को user-friendly response में बदल देता है।"
+          },
+          "code": "->withExceptions(function (Exceptions $exceptions) {\n    $exceptions->render(function (DomainException $e) {\n        return response()->json(['message' => $e->getMessage()], 422);\n    });\n});"
+        },
+        {
+          "level": "real-world",
+          "title": "API request path",
+          "description": {
+            "en": "Production APIs often pass through rate limiting, token authentication, validation, and JSON resource responses in a single request path.",
+            "hi": "Production APIs में एक ही request path के भीतर rate limiting, token authentication, validation और JSON resource responses शामिल हो सकते हैं।"
+          },
+          "code": "Route::middleware(['auth:sanctum', 'throttle:api'])->get('/api/orders', [OrderController::class, 'index']);"
+        }
+      ]
+    }
+  ]
+}

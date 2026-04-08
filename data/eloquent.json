@@ -1,0 +1,60 @@
+{
+  "id": "eloquent",
+  "label": "Eloquent",
+  "description": "Eloquent provides an expressive ORM layer for modeling database records as PHP classes and relationships.",
+  "subtopics": [
+    {
+      "id": "eloquent-models",
+      "label": "Models and Records",
+      "levelLabel": "Database Layer",
+      "navHint": "Create models, read data, and save records.",
+      "summary": "An Eloquent model represents a database table and gives you a fluent way to query, create, update, and delete records.",
+      "explanation": {
+        "en": "With Eloquent, database rows are accessed through model classes, making application logic easier to read than writing raw SQL for every operation.",
+        "hi": "Eloquent में database rows को model classes के माध्यम से access किया जाता है, जिससे हर operation के लिए raw SQL लिखने की जरूरत कम हो जाती है।"
+      },
+      "details": {
+        "en": "Models centralize table configuration, fillable fields, casts, scopes, and relationships. This gives you a maintainable place to express business rules around your data.",
+        "hi": "Models table configuration, fillable fields, casts, scopes और relationships को centralize करते हैं। इससे data से जुड़े business rules को maintainable तरीके से व्यक्त किया जा सकता है।"
+      },
+      "examples": [
+        {
+          "level": "basic",
+          "title": "Read all records",
+          "description": {
+            "en": "Fetch all rows using the model instead of writing SQL directly.",
+            "hi": "Raw SQL सीधे लिखने के बजाय model के माध्यम से सभी rows fetch कीजिए।"
+          },
+          "code": "$users = User::all();"
+        },
+        {
+          "level": "intermediate",
+          "title": "Create a record",
+          "description": {
+            "en": "Mass assignment can quickly create a new model if fillable fields are configured.",
+            "hi": "यदि fillable fields configured हैं, तो mass assignment के माध्यम से नया model जल्दी बनाया जा सकता है।"
+          },
+          "code": "User::create([\n    'name' => 'Amit',\n    'email' => 'amit@example.com',\n    'password' => bcrypt('secret'),\n]);"
+        },
+        {
+          "level": "advanced",
+          "title": "Scoped query",
+          "description": {
+            "en": "Model scopes keep commonly reused query logic in one place.",
+            "hi": "Model scopes बार-बार इस्तेमाल होने वाली query logic को एक ही जगह रखते हैं।"
+          },
+          "code": "$publishedPosts = Post::published()->latest()->take(10)->get();"
+        },
+        {
+          "level": "real-world",
+          "title": "Dashboard metrics query",
+          "description": {
+            "en": "A business dashboard might combine scopes, relationships, and aggregates in one query flow.",
+            "hi": "किसी business dashboard में scopes, relationships और aggregates को एक ही query flow में combine किया जा सकता है।"
+          },
+          "code": "$accounts = Account::with('plan')\n    ->active()\n    ->withCount('projects')\n    ->orderByDesc('projects_count')\n    ->get();"
+        }
+      ]
+    }
+  ]
+}
